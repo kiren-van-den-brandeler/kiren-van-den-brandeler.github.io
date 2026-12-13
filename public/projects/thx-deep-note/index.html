@@ -1,0 +1,1340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>THX Deep Note Simulator & Visualizer</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #05070f;
+            color: #e2e8f0;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        /* Custom scrollbar for mobile responsiveness */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #090d16;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 3px;
+        }
+        input[type=range] {
+            accent-color: #06b6d4;
+        }
+        .recording-pulse {
+            animation: pulse-red 1.5s infinite;
+        }
+        @keyframes pulse-red {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen w-screen overflow-y-auto lg:overflow-hidden flex flex-col bg-slate-950 text-slate-100">
+
+    <!-- Header Section -->
+    <header class="flex-none border-b border-slate-800/80 bg-slate-900/60 backdrop-blur px-4 sm:px-6 py-3 flex justify-between items-center z-10 sticky top-0">
+        <div class="flex items-center gap-2.5 sm:gap-3">
+            <div class="h-8 w-8 rounded-lg bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20 shrink-0">
+                <i data-lucide="waves" class="w-5 h-5 text-white"></i>
+            </div>
+            <div>
+                <h1 class="text-base sm:text-lg font-bold tracking-wide text-white flex items-center gap-2">
+                    THX DEEP NOTE <span class="text-[10px] sm:text-xs px-2 py-0.5 rounded bg-cyan-950 text-cyan-400 border border-cyan-800/50 font-mono">MULTI-STAGE</span>
+                </h1>
+                <p class="text-[11px] sm:text-xs text-slate-400 hidden sm:block">Authentic 30-Voice Interweaving Cello Glissando & Custom Sampler Studio</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-4">
+            <!-- Global Status Indicator -->
+            <div class="flex items-center gap-2 text-xs font-mono px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full bg-slate-800/80 border border-slate-700/50">
+                <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+                <span id="status-text" class="text-slate-300 text-[10px] sm:text-xs">READY</span>
+            </div>
+            <button id="toggle-help" class="p-1.5 sm:p-2 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition" title="Help Guide">
+                <i data-lucide="help-circle" class="w-5 h-5"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden relative min-h-0">
+
+        <!-- Visualizer Area (Graph Canvas) -->
+        <div class="flex-1 flex flex-col relative bg-slate-950 p-3 sm:p-4 gap-3 sm:gap-4 shrink-0 lg:shrink">
+            <!-- Canvas Container -->
+            <div class="h-72 sm:h-96 lg:h-full relative rounded-2xl border border-slate-800/80 bg-slate-900/40 backdrop-blur overflow-hidden shadow-inner flex flex-col min-h-[280px]">
+                <!-- Overlay Canvas Header Info -->
+                <div class="absolute top-3 left-3 z-10 flex flex-wrap gap-2 pointer-events-none">
+                    <span class="px-2.5 py-1 rounded-md bg-slate-900/80 border border-slate-700/60 text-[11px] sm:text-xs font-mono text-cyan-400 flex items-center gap-1.5 backdrop-blur shadow-md">
+                        <i data-lucide="activity" class="w-3.5 h-3.5"></i> 30 Voice Interweaving Trajectories
+                    </span>
+                    <span id="freq-hover-display" class="px-2.5 py-1 rounded-md bg-slate-900/80 border border-slate-700/60 text-[11px] sm:text-xs font-mono text-amber-400 hidden backdrop-blur shadow-md">
+                        Hover Freq: -- Hz
+                    </span>
+                </div>
+
+                <!-- Canvas Elements -->
+                <div class="relative w-full h-full flex-1 min-h-0">
+                    <canvas id="voiceGraphCanvas" class="w-full h-full block"></canvas>
+                </div>
+
+                <!-- Timeline Bar / Slider Overlay -->
+                <div class="px-3 sm:px-4 py-2.5 bg-slate-900/90 border-t border-slate-800 flex items-center gap-3 sm:gap-4 flex-none z-10">
+                    <span class="text-[11px] sm:text-xs font-mono text-slate-400 w-10 sm:w-12 text-right" id="time-display">0.0s</span>
+                    <div class="flex-1 relative flex items-center">
+                        <input type="range" id="progress-slider" min="0" max="100" value="0" step="0.1" 
+                               class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer focus:outline-none">
+                    </div>
+                    <span class="text-[11px] sm:text-xs font-mono text-slate-400 w-10 sm:w-12" id="duration-display">18.0s</span>
+                </div>
+            </div>
+
+            <!-- Stage Keyframe Indicator Legend -->
+            <div class="flex-none rounded-xl border border-slate-800/80 bg-slate-900/50 backdrop-blur p-2.5 sm:p-3 flex items-center justify-between gap-2 overflow-x-auto text-[10px] sm:text-xs font-mono">
+                <div class="flex items-center gap-1.5 text-slate-400 shrink-0">
+                    <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                    <span>KF1: Initial Chaos</span>
+                </div>
+                <i data-lucide="chevron-right" class="w-3 h-3 text-slate-600 shrink-0"></i>
+                <div class="flex items-center gap-1.5 text-slate-400 shrink-0">
+                    <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    <span>KF2: Low/High Interweave</span>
+                </div>
+                <i data-lucide="chevron-right" class="w-3 h-3 text-slate-600 shrink-0"></i>
+                <div class="flex items-center gap-1.5 text-slate-400 shrink-0">
+                    <span class="w-2 h-2 rounded-full bg-pink-400"></span>
+                    <span>KF3: Dramatic Contrast</span>
+                </div>
+                <i data-lucide="chevron-right" class="w-3 h-3 text-slate-600 shrink-0"></i>
+                <div class="flex items-center gap-1.5 text-emerald-400 font-semibold shrink-0">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    <span>KF4: THX D Major Chord</span>
+                </div>
+            </div>
+
+            <!-- Real-time Master Output Visualizer Bar -->
+            <div class="h-12 flex-none rounded-xl border border-slate-800/80 bg-slate-900/40 backdrop-blur p-2 px-3 sm:px-4 flex items-center gap-3 sm:gap-4">
+                <div class="text-[11px] sm:text-xs font-mono text-slate-400 flex items-center gap-1.5 sm:gap-2 flex-none">
+                    <i data-lucide="bar-chart-2" class="w-4 h-4 text-cyan-400"></i> <span class="hidden sm:inline">MASTER</span> SPECTRUM
+                </div>
+                <div class="flex-1 h-7 rounded-lg overflow-hidden bg-slate-950/70 border border-slate-800 relative">
+                    <canvas id="spectrumCanvas" class="w-full h-full block"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sidebar / Control Panel -->
+        <div class="w-full lg:w-96 border-t lg:border-t-0 lg:border-l border-slate-800/80 bg-slate-900/50 backdrop-blur p-4 sm:p-5 flex flex-col gap-4 overflow-y-auto flex-none">
+            
+            <!-- Main Trigger Controls -->
+            <div class="flex flex-col gap-2.5 sm:gap-3">
+                <button id="play-btn" class="w-full py-3.5 sm:py-4 px-6 rounded-xl font-bold tracking-wider text-slate-950 bg-gradient-to-r from-cyan-400 via-teal-400 to-emerald-400 hover:from-cyan-300 hover:to-emerald-300 transition shadow-lg shadow-cyan-500/20 flex items-center justify-center gap-2.5 sm:gap-3 active:scale-[0.98]">
+                    <i data-lucide="play" class="w-5 h-5 sm:w-6 sm:h-6 fill-current"></i> PLAY THX DEEP NOTE
+                </button>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="stop-btn" class="py-2.5 px-3 rounded-lg font-semibold text-xs text-slate-300 bg-slate-800 hover:bg-slate-700 border border-slate-700 transition flex items-center justify-center gap-1.5 sm:gap-2">
+                        <i data-lucide="square" class="w-4 h-4"></i> STOP
+                    </button>
+                    <button id="reset-btn" class="py-2.5 px-3 rounded-lg font-semibold text-xs text-slate-300 bg-slate-800 hover:bg-slate-700 border border-slate-700 transition flex items-center justify-center gap-1.5 sm:gap-2">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i> RE-SEED CHAOS
+                    </button>
+                </div>
+            </div>
+
+            <hr class="border-slate-800">
+
+            <!-- Cello Sample Source & Studio Preview Section -->
+            <div class="flex flex-col gap-3">
+                <label class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center justify-between">
+                    <span class="flex items-center gap-1.5"><i data-lucide="disc" class="w-3.5 h-3.5 text-cyan-400"></i> Sample Source Studio</span>
+                    <span id="sample-filename" class="text-[10px] font-mono text-cyan-400 truncate max-w-[120px]">Resonant Cello</span>
+                </label>
+
+                <div class="flex flex-col gap-2">
+                    <button id="preview-sample-btn" class="w-full py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-cyan-300 flex items-center justify-center gap-2 transition">
+                        <i data-lucide="volume-2" class="w-4 h-4"></i> Preview Active Sample
+                    </button>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="open-mic-modal-btn" class="py-2 px-3 rounded-lg bg-rose-950/60 hover:bg-rose-900/80 border border-rose-800/60 text-xs font-medium text-rose-300 flex items-center justify-center gap-1.5 transition">
+                            <i data-lucide="mic" class="w-4 h-4 text-rose-400"></i> Record Mic
+                        </button>
+
+                        <div class="relative">
+                            <input type="file" id="sample-file-input" accept="audio/*, .wav, .mp3, .m4a, .aac, .ogg, .flac" class="hidden">
+                            <button id="upload-sample-btn" class="w-full py-2 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-medium text-slate-300 flex items-center justify-center gap-1.5 transition">
+                                <i data-lucide="upload" class="w-4 h-4 text-amber-400"></i> Upload WAV
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <hr class="border-slate-800">
+
+            <!-- Volume Fade-in & Simulation Parameters -->
+            <div class="flex flex-col gap-4 pb-4">
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+                    <i data-lucide="sliders" class="w-4 h-4 text-cyan-400"></i> Envelope & Motion Parameters
+                </h3>
+
+                <!-- NEW FEATURE 1: Voice Detune / Warmth Slider -->
+                <div class="flex flex-col gap-1.5 bg-slate-950/40 p-2.5 rounded-xl border border-slate-800/60">
+                    <div class="flex justify-between text-xs">
+                        <span class="text-slate-200 font-semibold flex items-center gap-1.5">
+                            <i data-lucide="flame" class="w-3.5 h-3.5 text-amber-400"></i> Voice Detune / Warmth
+                        </span>
+                        <span id="val-detune" class="font-mono text-amber-400 font-bold">12 Cents</span>
+                    </div>
+                    <input type="range" id="param-detune" min="0" max="50" value="12" step="1" class="w-full">
+                    <p class="text-[10px] text-slate-400">Adds random analog pitch micro-variations per voice for rich chorus thickness.</p>
+                </div>
+
+                <!-- Initial Fade-In Slider -->
+                <div class="flex flex-col gap-1.5">
+                    <div class="flex justify-between text-xs">
+                        <span class="text-slate-300 font-medium">Initial Fade-In Duration</span>
+                        <span id="val-fadein" class="font-mono text-cyan-400">3.5s</span>
+                    </div>
+                    <input type="range" id="param-fadein" min="0.1" max="10.0" value="3.5" step="0.1" class="w-full">
+                    <p class="text-[10px] text-slate-500">Adjust how quickly volume rises from silence during Keyframe 1.</p>
+                </div>
+
+                <!-- Total Sweep Duration -->
+                <div class="flex flex-col gap-1.5">
+                    <div class="flex justify-between text-xs">
+                        <span class="text-slate-300">Total Sweep Duration</span>
+                        <span id="val-duration" class="font-mono text-cyan-400">18s</span>
+                    </div>
+                    <input type="range" id="param-duration" min="8" max="30" value="18" step="1" class="w-full">
+                </div>
+
+                <!-- Initial Chaos Pitch Spread -->
+                <div class="flex flex-col gap-1.5">
+                    <div class="flex justify-between text-xs">
+                        <span class="text-slate-300">Initial Chaos Band (Center)</span>
+                        <span id="val-start-band" class="font-mono text-cyan-400">200 Hz - 400 Hz</span>
+                    </div>
+                    <input type="range" id="param-start-band" min="150" max="600" value="300" step="10" class="w-full">
+                </div>
+
+                <!-- Interweave Intensity -->
+                <div class="flex flex-col gap-1.5">
+                    <div class="flex justify-between text-xs">
+                        <span class="text-slate-300">Interweave Contrast Intensity</span>
+                        <span id="val-interweave" class="font-mono text-cyan-400">100%</span>
+                    </div>
+                    <input type="range" id="param-interweave" min="0" max="200" value="100" step="5" class="w-full">
+                </div>
+
+                <!-- Reverb / Space -->
+                <div class="flex flex-col gap-1.5">
+                    <div class="flex justify-between text-xs">
+                        <span class="text-slate-300">Cinematic Hall Reverb</span>
+                        <span id="val-reverb" class="font-mono text-cyan-400">70%</span>
+                    </div>
+                    <input type="range" id="param-reverb" min="0" max="100" value="70" step="1" class="w-full">
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- NEW FEATURE 2: Microphone Recording & Waveform Trimmer Modal -->
+    <div id="mic-trimmer-modal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-xl w-full p-5 sm:p-6 shadow-2xl flex flex-col gap-4">
+            
+            <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                <h3 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                    <i data-lucide="mic" class="text-rose-400"></i> Microphone Sample Studio & Waveform Trimmer
+                </h3>
+                <button id="close-mic-modal" class="text-slate-400 hover:text-white p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Mic Recording Controls & Status -->
+            <div class="flex flex-col gap-3 bg-slate-950/60 p-3.5 rounded-xl border border-slate-800">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <button id="start-rec-btn" class="py-2 px-4 rounded-xl font-semibold text-xs text-white bg-rose-600 hover:bg-rose-500 transition shadow-md shadow-rose-600/20 flex items-center gap-2">
+                            <i data-lucide="circle" class="w-4 h-4 fill-current"></i> Start Recording
+                        </button>
+                        <button id="stop-rec-btn" class="py-2 px-4 rounded-xl font-semibold text-xs text-slate-300 bg-slate-800 hover:bg-slate-700 border border-slate-700 transition flex items-center gap-2 disabled:opacity-50" disabled>
+                            <i data-lucide="square" class="w-4 h-4"></i> Stop
+                        </button>
+                    </div>
+
+                    <div class="flex items-center gap-2 text-xs font-mono">
+                        <span id="rec-dot" class="w-2.5 h-2.5 rounded-full bg-slate-600"></span>
+                        <span id="rec-timer" class="text-slate-300">0.0s / 10.0s</span>
+                    </div>
+                </div>
+
+                <!-- Live Volume Level Bar -->
+                <div class="w-full bg-slate-900 h-2 rounded-full overflow-hidden border border-slate-800">
+                    <div id="mic-level-bar" class="bg-gradient-to-r from-emerald-500 via-amber-500 to-rose-500 h-full w-0 transition-all duration-75"></div>
+                </div>
+            </div>
+
+            <!-- Waveform & Trim Control Container -->
+            <div class="flex flex-col gap-2">
+                <div class="flex justify-between items-center text-xs font-mono text-slate-400">
+                    <span class="flex items-center gap-1"><i data-lucide="scissors" class="w-3.5 h-3.5 text-cyan-400"></i> Trim Start: <strong id="trim-start-val" class="text-cyan-300">0.00s</strong></span>
+                    <span class="flex items-center gap-1">Trim End: <strong id="trim-end-val" class="text-amber-300">0.00s</strong></span>
+                </div>
+
+                <!-- Waveform Canvas -->
+                <div class="relative w-full h-32 rounded-xl border border-slate-800 bg-slate-950 overflow-hidden">
+                    <canvas id="micWaveformCanvas" class="w-full h-full block"></canvas>
+                    <div id="waveform-empty-msg" class="absolute inset-0 flex items-center justify-center text-slate-500 text-xs font-mono pointer-events-none">
+                        No recording captured yet. Click "Start Recording" to sample audio.
+                    </div>
+                </div>
+
+                <!-- Dual Range Trimming Sliders -->
+                <div class="flex flex-col gap-2 mt-1">
+                    <div class="flex flex-col gap-1">
+                        <label class="text-[11px] font-mono text-slate-400">Start Trim Position</label>
+                        <input type="range" id="trim-start-slider" min="0" max="100" value="0" step="0.1" class="w-full disabled:opacity-40" disabled>
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <label class="text-[11px] font-mono text-slate-400">End Trim Position</label>
+                        <input type="range" id="trim-end-slider" min="0" max="100" value="100" step="0.1" class="w-full disabled:opacity-40" disabled>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action buttons for trimmed recording -->
+            <div class="flex items-center justify-between gap-3 border-t border-slate-800 pt-3">
+                <button id="preview-trimmed-btn" class="py-2.5 px-4 rounded-xl font-semibold text-xs text-cyan-300 bg-slate-800 hover:bg-slate-700 border border-slate-700 transition flex items-center gap-2 disabled:opacity-50" disabled>
+                    <i data-lucide="play" class="w-4 h-4"></i> Test Trimmed Audio
+                </button>
+                <button id="apply-mic-sample-btn" class="py-2.5 px-5 rounded-xl font-bold text-xs text-slate-950 bg-gradient-to-r from-cyan-400 to-emerald-400 hover:from-cyan-300 hover:to-emerald-300 transition shadow-lg shadow-cyan-500/20 flex items-center gap-2 disabled:opacity-50" disabled>
+                    <i data-lucide="check-circle" class="w-4 h-4"></i> Use Trimmed Recording as Sample
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Modal Help Dialog -->
+    <div id="help-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl flex flex-col gap-4">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                    <i data-lucide="help-circle" class="text-cyan-400"></i> Multi-Stage Deep Note Engine
+                </h3>
+                <button id="close-modal" class="text-slate-400 hover:text-white p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="text-xs text-slate-300 leading-relaxed space-y-3">
+                <p>This simulator accurately renders the original multi-stage glissando used in Dr. James A. Moorer's 1982 THX Deep Note sound design:</p>
+                <p><strong class="text-cyan-300">The 4 Keyframe Glissando Trajectory:</strong></p>
+                <ul class="list-disc pl-5 space-y-1.5">
+                    <li><strong class="text-cyan-400">KF1 (Initial Chaos)</strong>: 30 voices cluster around 200–400 Hz and fade in smoothly from silence.</li>
+                    <li><strong class="text-amber-400">KF2 (Low/High Interweave)</strong>: Voices begin criss-crossing. Lower voice indices sweep upwards while higher voices sweep down.</li>
+                    <li><strong class="text-pink-400">KF3 (Dramatic Contrast)</strong>: Maximum chaotic expansion as voices reach extreme opposing bounds.</li>
+                    <li><strong class="text-emerald-400">KF4 (Resolved Final Chord)</strong>: Sigmoid ease-out glissando landing smoothly onto the full 30-voice D Major harmonic chord.</li>
+                </ul>
+                <p><strong class="text-amber-300">Custom Microphone Sampler:</strong></p>
+                <p>Record your voice, an instrument, or ambient sound directly from your mic. Trim leading and trailing silence, then set it as the voice sample for the 30-voice synthesis!</p>
+            </div>
+            <button id="close-modal-btn" class="mt-2 w-full py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700">
+                Got it
+            </button>
+        </div>
+    </div>
+
+    <!-- Application Script -->
+    <script>
+        // Initialize Lucide Icons
+        lucide.createIcons();
+
+        // Canvas Audio & Multi-Stage Deep Note Engine
+        class THXEngine {
+            constructor() {
+                this.audioCtx = null;
+                this.sampleBuffer = null;
+                this.customSampleLoaded = false;
+                this.activeSources = [];
+                
+                // Configurable envelope & simulation parameters
+                this.duration = 18.0; // Total length in seconds
+                this.fadeInDuration = 3.5; // Adjustable volume fade-in
+                this.startBandCenter = 300; // Hz center for start chaos
+                this.interweaveIntensity = 1.0; // Scaling for interweave keyframes
+                this.reverbLevel = 0.70;
+                this.voiceDetuneCents = 12; // NEW FEATURE 1: Max random cents pitch variation per voice
+
+                this.isPlaying = false;
+                this.startTime = 0;
+
+                // Canonical 30-Voice THX D-Major Target Chord (Frequencies in Hz)
+                this.targetChordNotes = [
+                    36.71, 36.71, 73.42, 73.42, 73.42,
+                    146.83, 146.83, 146.83, 220.00, 220.00,
+                    293.66, 293.66, 369.99, 369.99, 440.00, 440.00,
+                    587.33, 587.33, 739.99, 880.00, 880.00,
+                    1174.66, 1174.66, 1174.66, 1479.98, 1760.00,
+                    2349.32, 2349.32, 2959.96, 3520.00
+                ];
+
+                this.voiceData = [];
+                this.calculateKeyframes();
+            }
+
+            initCtx() {
+                if (!this.audioCtx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.audioCtx = new AudioContext();
+                }
+                if (this.audioCtx.state === 'suspended') {
+                    this.audioCtx.resume();
+                }
+                if (!this.sampleBuffer && !this.customSampleLoaded) {
+                    this.generateCelloSample();
+                }
+            }
+
+            // Synthesize a warm bowed Cello sample buffer (A2 110Hz base)
+            generateCelloSample() {
+                if (!this.audioCtx) return;
+                const sampleRate = this.audioCtx.sampleRate;
+                const length = sampleRate * 3.0; // 3 seconds looped cello tone
+                const buffer = this.audioCtx.createBuffer(1, length, sampleRate);
+                const data = buffer.getChannelData(0);
+                const baseFreq = 110.0;
+
+                for (let i = 0; i < length; i++) {
+                    const t = i / sampleRate;
+                    // Multi-harmonic rich bowed cello synthesis
+                    let sample = Math.sin(2 * Math.PI * baseFreq * t) * 0.4 +
+                                 Math.sin(2 * Math.PI * baseFreq * 2 * t) * 0.25 +
+                                 Math.sin(2 * Math.PI * baseFreq * 3 * t) * 0.15 +
+                                 Math.sin(2 * Math.PI * baseFreq * 4 * t) * 0.10 +
+                                 Math.sin(2 * Math.PI * baseFreq * 5 * t) * 0.05;
+
+                    // Subtle bow friction noise + vibrato
+                    const vibrato = 1 + 0.003 * Math.sin(2 * Math.PI * 5.5 * t);
+                    const noise = (Math.random() * 2 - 1) * 0.02;
+                    
+                    data[i] = (sample * vibrato) + noise;
+                }
+                this.sampleBuffer = buffer;
+            }
+
+            // Calculate 4 Keyframes for each voice with random pitch detune factors
+            calculateKeyframes() {
+                this.voiceData = [];
+                const numVoices = this.targetChordNotes.length;
+
+                for (let i = 0; i < numVoices; i++) {
+                    const targetF = this.targetChordNotes[i];
+                    
+                    // Keyframe 1: Initial Chaos (200Hz - 400Hz band)
+                    const minF = Math.max(40, this.startBandCenter - 100);
+                    const maxF = this.startBandCenter + 100;
+                    const kf1F = minF + Math.random() * (maxF - minF);
+
+                    // Keyframe 2: Unsustainable chaotic interweave
+                    const interweaveDir = (i % 2 === 0) ? 1 : -1;
+                    const shiftAmount = (120 + (i * 12)) * this.interweaveIntensity * interweaveDir;
+                    const kf2F = Math.max(50, Math.min(2500, kf1F + shiftAmount));
+
+                    // Keyframe 3: Dramatic contrast interweave
+                    const contrastDir = -interweaveDir;
+                    const contrastShift = (180 + ((numVoices - i) * 18)) * this.interweaveIntensity * contrastDir;
+                    const kf3F = Math.max(40, Math.min(3200, kf2F + contrastShift));
+
+                    // Keyframe 4: Final Resolved Chord Pitch
+                    const kf4F = targetF;
+
+                    // Warmth / Detune Factor (-1.0 to 1.0 static distribution per voice)
+                    const detuneOffsetCents = (Math.random() * 2 - 1);
+
+                    this.voiceData.push({
+                        id: i,
+                        kf1: kf1F,
+                        kf2: kf2F,
+                        kf3: kf3F,
+                        kf4: kf4F,
+                        detuneOffsetCents: detuneOffsetCents
+                    });
+                }
+            }
+
+            // Preview isolated active sample
+            previewSample() {
+                this.initCtx();
+                if (!this.sampleBuffer) return;
+
+                const src = this.audioCtx.createBufferSource();
+                src.buffer = this.sampleBuffer;
+
+                const gain = this.audioCtx.createGain();
+                gain.gain.setValueAtTime(0.4, this.audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + 3.0);
+
+                src.connect(gain);
+                gain.connect(this.audioCtx.destination);
+                src.start();
+            }
+
+            createReverbBuffer() {
+                const rate = this.audioCtx.sampleRate;
+                const length = rate * 3.5;
+                const impulse = this.audioCtx.createBuffer(2, length, rate);
+                const left = impulse.getChannelData(0);
+                const right = impulse.getChannelData(1);
+
+                for (let i = 0; i < length; i++) {
+                    const decay = Math.exp(-i / (rate * 0.6));
+                    left[i] = (Math.random() * 2 - 1) * decay;
+                    right[i] = (Math.random() * 2 - 1) * decay;
+                }
+                return impulse;
+            }
+
+            start() {
+                this.initCtx();
+                this.stop();
+
+                const now = this.audioCtx.currentTime;
+                this.startTime = now;
+                this.isPlaying = true;
+                const numVoices = this.voiceData.length;
+
+                // Master Gain Node
+                this.masterGain = this.audioCtx.createGain();
+                this.masterGain.gain.setValueAtTime(0.0001, now);
+                
+                // ADJUSTABLE FADE-IN ENVELOPE
+                const fadeDuration = Math.min(this.duration * 0.6, Math.max(0.1, this.fadeInDuration));
+                this.masterGain.gain.exponentialRampToValueAtTime(0.20, now + fadeDuration);
+                this.masterGain.gain.exponentialRampToValueAtTime(0.65, now + (this.duration * 0.85));
+                this.masterGain.gain.setValueAtTime(0.65, now + this.duration);
+                this.masterGain.gain.exponentialRampToValueAtTime(0.0001, now + this.duration + 2.5);
+
+                // Master Low-pass Filter Sweep
+                this.masterFilter = this.audioCtx.createBiquadFilter();
+                this.masterFilter.type = 'lowpass';
+                this.masterFilter.frequency.setValueAtTime(400, now);
+                this.masterFilter.frequency.exponentialRampToValueAtTime(12000, now + (this.duration * 0.80));
+
+                // Reverb
+                this.convolver = this.audioCtx.createConvolver();
+                this.convolver.buffer = this.createReverbBuffer();
+
+                this.wetGain = this.audioCtx.createGain();
+                this.dryGain = this.audioCtx.createGain();
+
+                const wetAmount = this.reverbLevel;
+                this.wetGain.gain.setValueAtTime(wetAmount * 0.6, now);
+                this.dryGain.gain.setValueAtTime(1 - wetAmount * 0.2, now);
+
+                this.analyser = this.audioCtx.createAnalyser();
+                this.analyser.fftSize = 256;
+
+                // Routing
+                this.masterFilter.connect(this.dryGain);
+                this.masterFilter.connect(this.convolver);
+                this.convolver.connect(this.wetGain);
+
+                this.dryGain.connect(this.masterGain);
+                this.wetGain.connect(this.masterGain);
+                this.masterGain.connect(this.analyser);
+                this.analyser.connect(this.audioCtx.destination);
+
+                this.activeSources = [];
+
+                // Timings for 4 keyframe stages
+                const t1 = now;
+                const t2 = now + (this.duration * 0.25);
+                const t3 = now + (this.duration * 0.55);
+                const t4 = now + (this.duration * 0.82);
+
+                this.voiceData.forEach((v) => {
+                    const src = this.audioCtx.createBufferSource();
+                    src.buffer = this.sampleBuffer;
+                    src.loop = true;
+
+                    // Compute voice pitch multiplier including Warmth/Detune
+                    const detuneCents = v.detuneOffsetCents * this.voiceDetuneCents;
+                    const detuneRatio = Math.pow(2, detuneCents / 1200);
+
+                    // Panner
+                    let pannerNode;
+                    if (this.audioCtx.createStereoPanner) {
+                        pannerNode = this.audioCtx.createStereoPanner();
+                        const panVal = ((v.id / Math.max(1, numVoices - 1)) * 2 - 1) * 0.75;
+                        pannerNode.pan.setValueAtTime(panVal, now);
+                    } else {
+                        pannerNode = this.audioCtx.createGain();
+                    }
+
+                    const vGain = this.audioCtx.createGain();
+                    vGain.gain.setValueAtTime(1.0 / Math.sqrt(numVoices * 1.6), now);
+
+                    // Base root sample pitch is 110Hz (A2)
+                    const basePitch = 110.0;
+
+                    // Multi-stage Pitch Glissando Automation with detune multiplier
+                    src.playbackRate.setValueAtTime(Math.max(0.05, (v.kf1 / basePitch) * detuneRatio), t1);
+                    src.playbackRate.exponentialRampToValueAtTime(Math.max(0.05, (v.kf2 / basePitch) * detuneRatio), t2);
+                    src.playbackRate.exponentialRampToValueAtTime(Math.max(0.05, (v.kf3 / basePitch) * detuneRatio), t3);
+                    src.playbackRate.exponentialRampToValueAtTime(Math.max(0.05, (v.kf4 / basePitch) * detuneRatio), t4);
+
+                    src.connect(vGain);
+                    vGain.connect(pannerNode);
+                    pannerNode.connect(this.masterFilter);
+
+                    src.start(now);
+                    src.stop(now + this.duration + 2.5);
+
+                    this.activeSources.push(src);
+                });
+            }
+
+            stop() {
+                if (this.activeSources.length > 0) {
+                    this.activeSources.forEach(s => {
+                        try { s.stop(); s.disconnect(); } catch(e){}
+                    });
+                    this.activeSources = [];
+                }
+                this.isPlaying = false;
+            }
+
+            // Get voice frequencies at normalized time t
+            getFrequenciesAtTime(t) {
+                const normT = Math.max(0, Math.min(1, t / this.duration));
+                
+                return this.voiceData.map(v => {
+                    let freq = v.kf1;
+
+                    if (normT <= 0.25) {
+                        const progress = normT / 0.25;
+                        const log1 = Math.log2(v.kf1);
+                        const log2 = Math.log2(v.kf2);
+                        freq = Math.pow(2, log1 + (log2 - log1) * progress);
+                    } else if (normT <= 0.55) {
+                        const progress = (normT - 0.25) / (0.55 - 0.25);
+                        const log2 = Math.log2(v.kf2);
+                        const log3 = Math.log2(v.kf3);
+                        freq = Math.pow(2, log2 + (log3 - log2) * progress);
+                    } else if (normT <= 0.82) {
+                        const raw = (normT - 0.55) / (0.82 - 0.55);
+                        const ease = raw < 0.5 ? 2 * raw * raw : 1 - Math.pow(-2 * raw + 2, 2) / 2;
+                        const log3 = Math.log2(v.kf3);
+                        const log4 = Math.log2(v.kf4);
+                        freq = Math.pow(2, log3 + (log4 - log3) * ease);
+                    } else {
+                        freq = v.kf4;
+                    }
+
+                    // Include Voice Warmth Detune factor for visualizer positioning
+                    const detuneCents = v.detuneOffsetCents * this.voiceDetuneCents;
+                    const detuneRatio = Math.pow(2, detuneCents / 1200);
+
+                    return freq * detuneRatio;
+                });
+            }
+        }
+
+        // NEW FEATURE 2 MODULE: Microphone Studio & Waveform Trimmer
+        class MicTrimmerStudio {
+            constructor(engine, app) {
+                this.engine = engine;
+                this.app = app;
+                this.mediaRecorder = null;
+                this.audioChunks = [];
+                this.isRecording = false;
+                this.recordedBuffer = null;
+                this.trimmedBuffer = null;
+
+                this.stream = null;
+                this.recStartTime = 0;
+                this.recTimerInterval = null;
+                this.micAnalyser = null;
+                this.animFrame = null;
+
+                this.startTrimSec = 0;
+                this.endTrimSec = 0;
+
+                // UI Elements
+                this.modal = document.getElementById('mic-trimmer-modal');
+                this.openBtn = document.getElementById('open-mic-modal-btn');
+                this.closeBtn = document.getElementById('close-mic-modal');
+                
+                this.startRecBtn = document.getElementById('start-rec-btn');
+                this.stopRecBtn = document.getElementById('stop-rec-btn');
+                this.recDot = document.getElementById('rec-dot');
+                this.recTimer = document.getElementById('rec-timer');
+                this.levelBar = document.getElementById('mic-level-bar');
+
+                this.canvas = document.getElementById('micWaveformCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.emptyMsg = document.getElementById('waveform-empty-msg');
+
+                this.startSlider = document.getElementById('trim-start-slider');
+                this.endSlider = document.getElementById('trim-end-slider');
+                this.startValTxt = document.getElementById('trim-start-val');
+                this.endValTxt = document.getElementById('trim-end-val');
+
+                this.previewTrimmedBtn = document.getElementById('preview-trimmed-btn');
+                this.applySampleBtn = document.getElementById('apply-mic-sample-btn');
+
+                this.bindEvents();
+            }
+
+            bindEvents() {
+                this.openBtn.addEventListener('click', () => {
+                    this.engine.initCtx();
+                    this.modal.classList.remove('hidden');
+                    this.resizeCanvas();
+                    this.drawWaveform();
+                });
+
+                this.closeBtn.addEventListener('click', () => {
+                    this.stopMicStream();
+                    this.modal.classList.add('hidden');
+                });
+
+                this.startRecBtn.addEventListener('click', () => this.startRecording());
+                this.stopRecBtn.addEventListener('click', () => this.stopRecording());
+
+                this.startSlider.addEventListener('input', () => {
+                    if (!this.recordedBuffer) return;
+                    let val = parseFloat(this.startSlider.value);
+                    let maxVal = parseFloat(this.endSlider.value);
+                    if (val >= maxVal) {
+                        val = Math.max(0, maxVal - 0.1);
+                        this.startSlider.value = val;
+                    }
+                    this.startTrimSec = (val / 100) * this.recordedBuffer.duration;
+                    this.startValTxt.innerText = `${this.startTrimSec.toFixed(2)}s`;
+                    this.drawWaveform();
+                });
+
+                this.endSlider.addEventListener('input', () => {
+                    if (!this.recordedBuffer) return;
+                    let val = parseFloat(this.endSlider.value);
+                    let minVal = parseFloat(this.startSlider.value);
+                    if (val <= minVal) {
+                        val = Math.min(100, minVal + 0.1);
+                        this.endSlider.value = val;
+                    }
+                    this.endTrimSec = (val / 100) * this.recordedBuffer.duration;
+                    this.endValTxt.innerText = `${this.endTrimSec.toFixed(2)}s`;
+                    this.drawWaveform();
+                });
+
+                this.previewTrimmedBtn.addEventListener('click', () => this.previewTrimmed());
+                this.applySampleBtn.addEventListener('click', () => this.applyTrimmedToEngine());
+
+                window.addEventListener('resize', () => {
+                    if (!this.modal.classList.contains('hidden')) {
+                        this.resizeCanvas();
+                        this.drawWaveform();
+                    }
+                });
+            }
+
+            resizeCanvas() {
+                const rect = this.canvas.parentElement.getBoundingClientRect();
+                if (rect.width > 0 && rect.height > 0) {
+                    this.canvas.width = Math.floor(rect.width * (window.devicePixelRatio || 1));
+                    this.canvas.height = Math.floor(rect.height * (window.devicePixelRatio || 1));
+                }
+            }
+
+            async startRecording() {
+                try {
+                    this.engine.initCtx();
+                    this.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    this.audioChunks = [];
+
+                    // Setup Mic Audio Analysis Node for volume level bar
+                    const micSource = this.engine.audioCtx.createMediaStreamSource(this.stream);
+                    this.micAnalyser = this.engine.audioCtx.createAnalyser();
+                    this.micAnalyser.fftSize = 128;
+                    micSource.connect(this.micAnalyser);
+
+                    this.mediaRecorder = new MediaRecorder(this.stream);
+                    this.mediaRecorder.ondataavailable = (e) => {
+                        if (e.data.size > 0) this.audioChunks.push(e.data);
+                    };
+
+                    this.mediaRecorder.onstop = async () => {
+                        const blob = new Blob(this.audioChunks, { type: 'audio/webm' });
+                        const arrayBuffer = await blob.arrayBuffer();
+                        this.recordedBuffer = await this.engine.audioCtx.decodeAudioData(arrayBuffer);
+                        this.onRecordingComplete();
+                    };
+
+                    this.mediaRecorder.start();
+                    this.isRecording = true;
+                    this.recStartTime = Date.now();
+
+                    // UI States
+                    this.startRecBtn.disabled = true;
+                    this.stopRecBtn.disabled = false;
+                    this.recDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 recording-pulse';
+                    
+                    // Timer & Level Meter animation
+                    this.recTimerInterval = setInterval(() => {
+                        const elapsed = (Date.now() - this.recStartTime) / 1000;
+                        this.recTimer.innerText = `${elapsed.toFixed(1)}s / 10.0s`;
+                        if (elapsed >= 10.0) {
+                            this.stopRecording();
+                        }
+                    }, 100);
+
+                    this.updateMicLevel();
+                } catch (err) {
+                    alert('Unable to access microphone. Please check permissions.');
+                }
+            }
+
+            updateMicLevel() {
+                if (!this.isRecording || !this.micAnalyser) return;
+                const data = new Uint8Array(this.micAnalyser.frequencyBinCount);
+                this.micAnalyser.getByteFrequencyData(data);
+                let sum = 0;
+                for (let i = 0; i < data.length; i++) sum += data[i];
+                const avg = sum / data.length;
+                const pct = Math.min(100, Math.round((avg / 128) * 100));
+                this.levelBar.style.width = `${pct}%`;
+                this.animFrame = requestAnimationFrame(() => this.updateMicLevel());
+            }
+
+            stopRecording() {
+                if (this.mediaRecorder && this.isRecording) {
+                    this.mediaRecorder.stop();
+                    this.isRecording = false;
+                }
+                this.stopMicStream();
+            }
+
+            stopMicStream() {
+                if (this.recTimerInterval) clearInterval(this.recTimerInterval);
+                if (this.animFrame) cancelAnimationFrame(this.animFrame);
+                if (this.stream) {
+                    this.stream.getTracks().forEach(track => track.stop());
+                    this.stream = null;
+                }
+                this.startRecBtn.disabled = false;
+                this.stopRecBtn.disabled = true;
+                this.recDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-600';
+                this.levelBar.style.width = '0%';
+            }
+
+            onRecordingComplete() {
+                if (!this.recordedBuffer) return;
+                
+                this.emptyMsg.classList.add('hidden');
+                this.startTrimSec = 0;
+                this.endTrimSec = this.recordedBuffer.duration;
+
+                this.startSlider.disabled = false;
+                this.endSlider.disabled = false;
+                this.startSlider.value = 0;
+                this.endSlider.value = 100;
+
+                this.startValTxt.innerText = `0.00s`;
+                this.endValTxt.innerText = `${this.endTrimSec.toFixed(2)}s`;
+
+                this.previewTrimmedBtn.disabled = false;
+                this.applySampleBtn.disabled = false;
+
+                this.drawWaveform();
+            }
+
+            // Render recorded buffer and slice overlays
+            drawWaveform() {
+                const ctx = this.ctx;
+                const width = this.canvas.width;
+                const height = this.canvas.height;
+                const dpr = window.devicePixelRatio || 1;
+
+                ctx.clearRect(0, 0, width, height);
+
+                if (!this.recordedBuffer) return;
+
+                const data = this.recordedBuffer.getChannelData(0);
+                const step = Math.ceil(data.length / width);
+                const amp = height / 2;
+
+                // Draw Base Waveform
+                ctx.fillStyle = '#0284c7';
+                for (let i = 0; i < width; i++) {
+                    let min = 1.0;
+                    let max = -1.0;
+                    for (let j = 0; j < step; j++) {
+                        const datum = data[(i * step) + j];
+                        if (datum < min) min = datum;
+                        if (datum > max) max = datum;
+                    }
+                    ctx.fillRect(i, (1 + min) * amp, 1, Math.max(1, (max - min) * amp));
+                }
+
+                // Draw Trim Overlays
+                const duration = this.recordedBuffer.duration;
+                const startRatio = this.startTrimSec / duration;
+                const endRatio = this.endTrimSec / duration;
+
+                const startX = startRatio * width;
+                const endX = endRatio * width;
+
+                // Dimmed exterior regions
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
+                ctx.fillRect(0, 0, startX, height);
+                ctx.fillRect(endX, 0, width - endX, height);
+
+                // Start Marker Line
+                ctx.strokeStyle = '#06b6d4';
+                ctx.lineWidth = 2 * dpr;
+                ctx.beginPath();
+                ctx.moveTo(startX, 0);
+                ctx.lineTo(startX, height);
+                ctx.stroke();
+
+                // End Marker Line
+                ctx.strokeStyle = '#f59e0b';
+                ctx.lineWidth = 2 * dpr;
+                ctx.beginPath();
+                ctx.moveTo(endX, 0);
+                ctx.lineTo(endX, height);
+                ctx.stroke();
+            }
+
+            // Slice out the trimmed portion into a standalone AudioBuffer
+            getTrimmedBuffer() {
+                if (!this.recordedBuffer || !this.engine.audioCtx) return null;
+
+                const sampleRate = this.recordedBuffer.sampleRate;
+                const startFrame = Math.floor(this.startTrimSec * sampleRate);
+                const endFrame = Math.floor(this.endTrimSec * sampleRate);
+                const frameCount = Math.max(1, endFrame - startFrame);
+
+                const trimmedBuf = this.engine.audioCtx.createBuffer(
+                    this.recordedBuffer.numberOfChannels,
+                    frameCount,
+                    sampleRate
+                );
+
+                for (let col = 0; col < this.recordedBuffer.numberOfChannels; col++) {
+                    const channelData = this.recordedBuffer.getChannelData(col);
+                    const targetData = trimmedBuf.getChannelData(col);
+                    for (let i = 0; i < frameCount; i++) {
+                        targetData[i] = channelData[startFrame + i];
+                    }
+                }
+                return trimmedBuf;
+            }
+
+            previewTrimmed() {
+                const buf = this.getTrimmedBuffer();
+                if (!buf || !this.engine.audioCtx) return;
+
+                const src = this.engine.audioCtx.createBufferSource();
+                src.buffer = buf;
+
+                const gain = this.engine.audioCtx.createGain();
+                gain.gain.setValueAtTime(0.5, this.engine.audioCtx.currentTime);
+
+                src.connect(gain);
+                gain.connect(this.engine.audioCtx.destination);
+                src.start();
+            }
+
+            applyTrimmedToEngine() {
+                const buf = this.getTrimmedBuffer();
+                if (!buf) return;
+
+                this.engine.sampleBuffer = buf;
+                this.engine.customSampleLoaded = true;
+                
+                document.getElementById('sample-filename').innerText = 'Mic Recording';
+                this.app.updateStatus('MIC SAMPLE LOADED', 'bg-rose-400');
+
+                this.modal.classList.add('hidden');
+            }
+        }
+
+        // GUI and Rendering Controller
+        class VisualizerApp {
+            constructor() {
+                this.engine = new THXEngine();
+                
+                this.graphCanvas = document.getElementById('voiceGraphCanvas');
+                this.graphCtx = this.graphCanvas.getContext('2d');
+
+                this.spectrumCanvas = document.getElementById('spectrumCanvas');
+                this.spectrumCtx = this.spectrumCanvas.getContext('2d');
+
+                // UI Controls
+                this.playBtn = document.getElementById('play-btn');
+                this.stopBtn = document.getElementById('stop-btn');
+                this.resetBtn = document.getElementById('reset-btn');
+                this.progressSlider = document.getElementById('progress-slider');
+                this.timeDisplay = document.getElementById('time-display');
+                this.durationDisplay = document.getElementById('duration-display');
+                this.statusDot = document.getElementById('status-dot');
+                this.statusText = document.getElementById('status-text');
+
+                // Params UI
+                this.paramDetune = document.getElementById('param-detune');
+                this.paramFadeIn = document.getElementById('param-fadein');
+                this.paramDuration = document.getElementById('param-duration');
+                this.paramStartBand = document.getElementById('param-start-band');
+                this.paramInterweave = document.getElementById('param-interweave');
+                this.paramReverb = document.getElementById('param-reverb');
+
+                this.hoverFreqDisplay = document.getElementById('freq-hover-display');
+                this.hoverY = null;
+
+                // Initialize Mic Trimmer Module
+                this.micStudio = new MicTrimmerStudio(this.engine, this);
+
+                this.resizeCanvas();
+                this.bindEvents();
+                this.animate();
+            }
+
+            resizeCanvas() {
+                const graphRect = this.graphCanvas.parentElement.getBoundingClientRect();
+                if (graphRect.width > 0 && graphRect.height > 0) {
+                    this.graphCanvas.width = Math.floor(graphRect.width * (window.devicePixelRatio || 1));
+                    this.graphCanvas.height = Math.floor(graphRect.height * (window.devicePixelRatio || 1));
+                }
+
+                const specRect = this.spectrumCanvas.parentElement.getBoundingClientRect();
+                if (specRect.width > 0 && specRect.height > 0) {
+                    this.spectrumCanvas.width = Math.floor(specRect.width * (window.devicePixelRatio || 1));
+                    this.spectrumCanvas.height = Math.floor(specRect.height * (window.devicePixelRatio || 1));
+                }
+            }
+
+            bindEvents() {
+                window.addEventListener('resize', () => this.resizeCanvas());
+
+                // Playback controls
+                this.playBtn.addEventListener('click', () => {
+                    this.engine.start();
+                    this.updateStatus('PLAYING', 'bg-emerald-500');
+                });
+
+                this.stopBtn.addEventListener('click', () => {
+                    this.engine.stop();
+                    this.updateStatus('STOPPED', 'bg-amber-500');
+                });
+
+                this.resetBtn.addEventListener('click', () => {
+                    this.engine.stop();
+                    this.engine.calculateKeyframes();
+                    this.updateStatus('READY', 'bg-cyan-500');
+                });
+
+                // Cello sample preview and upload
+                document.getElementById('preview-sample-btn').addEventListener('click', () => {
+                    this.engine.previewSample();
+                });
+
+                const uploadBtn = document.getElementById('upload-sample-btn');
+                const fileInput = document.getElementById('sample-file-input');
+
+                uploadBtn.addEventListener('click', () => fileInput.click());
+
+                fileInput.addEventListener('change', async (e) => {
+                    const file = e.target.files[0];
+                    if (!file) return;
+
+                    this.engine.initCtx();
+                    const arrayBuffer = await file.arrayBuffer();
+                    try {
+                        const decodedBuffer = await this.engine.audioCtx.decodeAudioData(arrayBuffer);
+                        this.engine.sampleBuffer = decodedBuffer;
+                        this.engine.customSampleLoaded = true;
+                        document.getElementById('sample-filename').innerText = file.name;
+                        this.updateStatus('CUSTOM SAMPLE LOADED', 'bg-teal-400');
+                    } catch (err) {
+                        alert('Error decoding audio file. Please upload a valid MP3 or WAV file.');
+                    }
+                });
+
+                // Sliders
+                this.paramDetune.addEventListener('input', (e) => {
+                    const val = parseInt(e.target.value);
+                    this.engine.voiceDetuneCents = val;
+                    document.getElementById('val-detune').innerText = `${val} Cents`;
+                });
+
+                this.paramFadeIn.addEventListener('input', (e) => {
+                    const val = parseFloat(e.target.value);
+                    this.engine.fadeInDuration = val;
+                    document.getElementById('val-fadein').innerText = `${val.toFixed(1)}s`;
+                });
+
+                this.paramDuration.addEventListener('input', (e) => {
+                    const val = parseFloat(e.target.value);
+                    this.engine.duration = val;
+                    document.getElementById('val-duration').innerText = `${val}s`;
+                    this.durationDisplay.innerText = `${val.toFixed(1)}s`;
+                });
+
+                this.paramStartBand.addEventListener('input', (e) => {
+                    const val = parseInt(e.target.value);
+                    this.engine.startBandCenter = val;
+                    document.getElementById('val-start-band').innerText = `${Math.max(40, val - 100)} Hz - ${val + 100} Hz`;
+                    this.engine.calculateKeyframes();
+                });
+
+                this.paramInterweave.addEventListener('input', (e) => {
+                    const val = parseInt(e.target.value);
+                    this.engine.interweaveIntensity = val / 100;
+                    document.getElementById('val-interweave').innerText = `${val}%`;
+                    this.engine.calculateKeyframes();
+                });
+
+                this.paramReverb.addEventListener('input', (e) => {
+                    const val = parseInt(e.target.value);
+                    this.engine.reverbLevel = val / 100;
+                    document.getElementById('val-reverb').innerText = `${val}%`;
+                });
+
+                // Canvas hover display
+                this.graphCanvas.addEventListener('mousemove', (e) => {
+                    const rect = this.graphCanvas.getBoundingClientRect();
+                    const y = e.clientY - rect.top;
+                    this.hoverY = y;
+                    
+                    const minLog = Math.log2(20);
+                    const maxLog = Math.log2(4000);
+                    const normY = 1 - (y / rect.height);
+                    const freq = Math.pow(2, minLog + normY * (maxLog - minLog));
+
+                    this.hoverFreqDisplay.classList.remove('hidden');
+                    this.hoverFreqDisplay.innerText = `Hover Freq: ${Math.round(freq)} Hz`;
+                });
+
+                this.graphCanvas.addEventListener('mouseleave', () => {
+                    this.hoverY = null;
+                    this.hoverFreqDisplay.classList.add('hidden');
+                });
+
+                // Help Modal
+                const modal = document.getElementById('help-modal');
+                document.getElementById('toggle-help').addEventListener('click', () => modal.classList.remove('hidden'));
+                document.getElementById('close-modal').addEventListener('click', () => modal.classList.add('hidden'));
+                document.getElementById('close-modal-btn').addEventListener('click', () => modal.classList.add('hidden'));
+            }
+
+            updateStatus(text, colorClass) {
+                this.statusText.innerText = text;
+                this.statusDot.className = `w-2.5 h-2.5 rounded-full ${colorClass}`;
+            }
+
+            freqToY(freq, height) {
+                const minLog = Math.log2(20);
+                const maxLog = Math.log2(4000);
+                const freqLog = Math.log2(Math.max(20, Math.min(4000, freq)));
+                const norm = (freqLog - minLog) / (maxLog - minLog);
+                return height * (1 - norm);
+            }
+
+            drawVoiceGraph() {
+                const ctx = this.graphCtx;
+                const width = this.graphCanvas.width;
+                const height = this.graphCanvas.height;
+                const dpr = window.devicePixelRatio || 1;
+
+                if (width === 0 || height === 0) return;
+
+                ctx.clearRect(0, 0, width, height);
+
+                // Grid Lines
+                const gridFreqs = [36.7, 73.4, 146.8, 293.6, 587.3, 1174.6, 2349.3, 3520];
+                const noteLabels = ['D1 (36Hz)', 'D2 (73Hz)', 'D3 (146Hz)', 'D4 (293Hz)', 'D5 (587Hz)', 'D6 (1174Hz)', 'D7 (2349Hz)', '3.5kHz'];
+
+                ctx.lineWidth = 1 * dpr;
+                ctx.font = `${10 * dpr}px JetBrains Mono`;
+
+                gridFreqs.forEach((f, idx) => {
+                    const y = this.freqToY(f, height);
+                    ctx.strokeStyle = 'rgba(51, 65, 85, 0.4)';
+                    ctx.beginPath();
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(width, y);
+                    ctx.stroke();
+
+                    if (noteLabels[idx]) {
+                        ctx.fillStyle = 'rgba(148, 163, 184, 0.5)';
+                        ctx.fillText(noteLabels[idx], 12 * dpr, y - 4 * dpr);
+                    }
+                });
+
+                // Keyframe Vertical Markers
+                const kfPositions = [0, 0.25, 0.55, 0.82];
+                kfPositions.forEach((pos) => {
+                    const kfX = pos * width;
+                    ctx.strokeStyle = 'rgba(148, 163, 184, 0.15)';
+                    ctx.setLineDash([4 * dpr, 4 * dpr]);
+                    ctx.beginPath();
+                    ctx.moveTo(kfX, 0);
+                    ctx.lineTo(kfX, height);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                });
+
+                // Playhead calculations
+                let currentProgress = parseFloat(this.progressSlider.value) / 100;
+                if (this.engine.isPlaying && this.engine.audioCtx) {
+                    const elapsed = this.engine.audioCtx.currentTime - this.engine.startTime;
+                    currentProgress = elapsed / this.engine.duration;
+                    if (currentProgress >= 1.05) {
+                        this.updateStatus('FINISHED', 'bg-cyan-500');
+                    }
+                }
+
+                const clampedProgress = Math.max(0, Math.min(1, currentProgress));
+
+                if (this.engine.isPlaying) {
+                    this.progressSlider.value = (clampedProgress * 100).toFixed(1);
+                    this.timeDisplay.innerText = `${(clampedProgress * this.engine.duration).toFixed(1)}s`;
+                }
+
+                // Render Multi-stage Trajectories
+                const steps = 120;
+                const voiceCount = this.engine.voiceData.length;
+
+                for (let vIdx = 0; vIdx < voiceCount; vIdx++) {
+                    const hue = 180 + (vIdx / Math.max(1, voiceCount)) * 120;
+                    ctx.strokeStyle = `hsla(${hue}, 85%, 60%, 0.75)`;
+                    ctx.lineWidth = 1.8 * dpr;
+
+                    ctx.beginPath();
+                    for (let step = 0; step <= steps; step++) {
+                        const tStep = (step / steps) * this.engine.duration;
+                        const x = (step / steps) * width;
+                        
+                        const freqs = this.engine.getFrequenciesAtTime(tStep);
+                        const y = this.freqToY(freqs[vIdx], height);
+
+                        if (step === 0) ctx.moveTo(x, y);
+                        else ctx.lineTo(x, y);
+                    }
+                    ctx.stroke();
+                }
+
+                // Animated Playhead Line
+                const playheadX = clampedProgress * width;
+                ctx.strokeStyle = '#f59e0b';
+                ctx.lineWidth = 2 * dpr;
+                ctx.beginPath();
+                ctx.moveTo(playheadX, 0);
+                ctx.lineTo(playheadX, height);
+                ctx.stroke();
+
+                // Playhead voice dots
+                const currentFreqs = this.engine.getFrequenciesAtTime(clampedProgress * this.engine.duration);
+                currentFreqs.forEach((freq, idx) => {
+                    const y = this.freqToY(freq, height);
+                    const hue = 180 + (idx / Math.max(1, voiceCount)) * 120;
+
+                    ctx.fillStyle = `hsl(${hue}, 100%, 70%)`;
+                    ctx.beginPath();
+                    ctx.arc(playheadX, y, 3.5 * dpr, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+
+                // Hover Guide Line
+                if (this.hoverY !== null) {
+                    const y = this.hoverY * dpr;
+                    ctx.strokeStyle = 'rgba(245, 158, 11, 0.4)';
+                    ctx.setLineDash([4 * dpr, 4 * dpr]);
+                    ctx.beginPath();
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(width, y);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                }
+            }
+
+            drawSpectrum() {
+                const ctx = this.spectrumCtx;
+                const width = this.spectrumCanvas.width;
+                const height = this.spectrumCanvas.height;
+
+                if (width === 0 || height === 0) return;
+
+                ctx.clearRect(0, 0, width, height);
+
+                if (!this.engine.analyser || !this.engine.isPlaying) {
+                    ctx.strokeStyle = 'rgba(51, 65, 85, 0.5)';
+                    ctx.beginPath();
+                    ctx.moveTo(0, height / 2);
+                    ctx.lineTo(width, height / 2);
+                    ctx.stroke();
+                    return;
+                }
+
+                const bufferLength = this.engine.analyser.frequencyBinCount;
+                const dataArray = new Uint8Array(bufferLength);
+                this.engine.analyser.getByteFrequencyData(dataArray);
+
+                const barWidth = (width / bufferLength) * 1.5;
+                let x = 0;
+
+                for (let i = 0; i < bufferLength; i++) {
+                    const barHeight = (dataArray[i] / 255) * height;
+
+                    const gradient = ctx.createLinearGradient(0, height, 0, 0);
+                    gradient.addColorStop(0, '#06b6d4');
+                    gradient.addColorStop(1, '#10b981');
+
+                    ctx.fillStyle = gradient;
+                    ctx.fillRect(x, height - barHeight, barWidth - 1, barHeight);
+
+                    x += barWidth;
+                }
+            }
+
+            animate() {
+                this.drawVoiceGraph();
+                this.drawSpectrum();
+                requestAnimationFrame(() => this.animate());
+            }
+        }
+
+        // Initialize App on Load
+        window.onload = () => {
+            new VisualizerApp();
+        };
+    </script>
+</body>
+</html>

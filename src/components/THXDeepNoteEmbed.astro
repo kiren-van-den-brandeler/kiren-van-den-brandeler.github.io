@@ -1,0 +1,135 @@
+---
+const title = 'THX Deep Note Simulator & Visualizer';
+const src = '/projects/thx-deep-note/index.html';
+---
+
+<section class="thx-demo" aria-labelledby="thx-demo-title">
+  <div class="demo-header">
+    <div>
+      <p class="demo-kicker">Interactive demo</p>
+      <h2 id="thx-demo-title">Explore the synthesis engine</h2>
+    </div>
+    <a class="open-demo" href={src} target="_blank" rel="noopener">
+      Open full screen
+      <span aria-hidden="true">↗</span>
+    </a>
+  </div>
+
+  <div class="demo-frame">
+    <iframe
+      src={src}
+      title={title}
+      loading="lazy"
+      allow="microphone; autoplay; fullscreen"
+      allowfullscreen
+      referrerpolicy="strict-origin-when-cross-origin"
+    ></iframe>
+  </div>
+
+  <p class="demo-note">
+    Audio starts only after you press Play. Microphone recording is optional and requires permission.
+  </p>
+</section>
+
+<style>
+.thx-demo {
+  width: min(1180px, calc(100vw - 2rem));
+  margin-left: 50%;
+  transform: translateX(-50%);
+  margin-top: 2rem;
+  margin-bottom: 2.5rem;
+}
+
+.demo-header {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.demo-header h2 {
+  margin: 0;
+  font-size: clamp(1.25rem, 2vw, 1.75rem);
+}
+
+.demo-kicker {
+  margin: 0 0 0.2rem;
+  color: var(--accent-regular);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.open-demo {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid var(--gray-800);
+  border-radius: 999px;
+  padding: 0.55rem 0.85rem;
+  color: var(--gray-0);
+  background: var(--gray-999);
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+
+.open-demo:hover,
+.open-demo:focus-visible {
+  border-color: var(--accent-regular);
+}
+
+.demo-frame {
+  height: clamp(620px, 78vh, 900px);
+  min-height: 620px;
+  overflow: hidden;
+  border: 1px solid var(--gray-800);
+  border-radius: 1.25rem;
+  background: #05070f;
+  box-shadow: 0 18px 50px rgba(2, 6, 23, 0.22);
+}
+
+.demo-frame iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #05070f;
+}
+
+.demo-note {
+  margin: 0.65rem 0 0;
+  color: var(--gray-400);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+@media (max-width: 49.999em) {
+  .thx-demo {
+    width: calc(100vw - 1.5rem);
+  }
+
+  .demo-header {
+    align-items: center;
+  }
+
+  .demo-header h2 {
+    font-size: 1.15rem;
+  }
+
+  .demo-frame {
+    height: 720px;
+    min-height: 720px;
+  }
+
+  .open-demo {
+    font-size: 0;
+  }
+
+  .open-demo span {
+    font-size: 1.1rem;
+  }
+}
+</style>

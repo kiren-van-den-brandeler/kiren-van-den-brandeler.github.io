@@ -6,6 +6,7 @@ import Hero from '../../components/Hero.astro';
 import Icon from '../../components/Icon.astro';
 import Pill from '../../components/Pill.astro';
 import ContactCTA from '../../components/ContactCTA.astro';
+import THXDeepNoteEmbed from '../../components/THXDeepNoteEmbed.astro';
 
 interface Props {
 	entry: CollectionEntry<'projects'> | CollectionEntry<'studies'>;
@@ -26,6 +27,8 @@ export async function getStaticPaths() {
 }
 
 const { entry } = Astro.props as Props;
+const isThxDeepNote = entry.collection === 'projects' && entry.id.replace(/\.mdx?$/, '') === 'thx-deep-note';
+
 // Normalize discipline to an array if present to support both projects and studies collections
 const disciplines = Array.isArray((entry as any).data.discipline)
 	? (entry as any).data.discipline
@@ -55,6 +58,7 @@ const { Content } = await render(entry);
 			<main class="wrapper">
 				<div class="stack gap-10 content">
 					{entry.data.coverImage && <img src={entry.data.coverImage} alt={entry.data.title} />}
+					{isThxDeepNote && <THXDeepNoteEmbed />}
 					<div class="content">
 						<Content />
 					</div>
