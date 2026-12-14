@@ -2,7 +2,7 @@
 import type { CollectionEntry } from 'astro:content';
 
 interface Props {
-    project: CollectionEntry<'projects'>;
+    project: CollectionEntry<'projects'> | CollectionEntry<'studies'>;
 }
 
 const { data, id } = Astro.props.project;
@@ -14,7 +14,7 @@ const { data, id } = Astro.props.project;
         <span class="title">{data.title}</span>
         {data.description && <p class="excerpt">{data.description}</p>}
     </div>
-    <img src={data.coverImage} alt={data.description || data.title} loading="lazy" decoding="async" />
+    {data.coverImage && <img src={data.coverImage} alt={data.description || data.title} loading="lazy" decoding="async" />}
 </a>
 
 <style>

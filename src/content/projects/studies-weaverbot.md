@@ -2,10 +2,13 @@
 title: "Weaverbot: Autonomous Mobile 3D Construction Robot"
 description: "Design of a semi-autonomous spider-like additive manufacturing robot that deploys off transport, elevates, and 3D prints housing directly under its footprint."
 category: "studies"
-discipline:
-  - "industrial-design"
+tags:
+  - "robotics"
+  - "mechatronics"
+  - "cad"
+  - "3d-printing"
+  - "automation"
   - "engineering"
-  - "plc-robotics"
 featured: true
 featuredOrder: 1
 coverImage: "/assets/weaverbot/Weaverbot1.png"

@@ -2,9 +2,11 @@
 title: "DIY Arduino Stop-Motion Motion Controller"
 description: "A personal hardware project building an Arduino-controlled stop-motion setup for precision motion capture and animation workflows."
 category: "personal"
-discipline:
-  - "plc-robotics"
-  - "industrial-design"
+tags:
+  - "arduino"
+  - "mechatronics"
+  - "stop-motion"
+  - "motion-control"
 featured: true
 featuredOrder: 2
 coverImage: "/assets/stopmotion_robot/robot-travelling.gif"

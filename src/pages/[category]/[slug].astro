@@ -3,8 +3,8 @@ import type { CollectionEntry } from 'astro:content';
 import { getCollection, render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Hero from '../../components/Hero.astro';
-import Icon from '../../components/Icon.astro';
 import Pill from '../../components/Pill.astro';
+import ToddlerArduinoLogicToyEmbed from '../../components/ToddlerArduinoLogicToyEmbed.astro';
 import ContactCTA from '../../components/ContactCTA.astro';
 import THXDeepNoteEmbed from '../../components/THXDeepNoteEmbed.astro';
 
@@ -27,13 +27,14 @@ export async function getStaticPaths() {
 }
 
 const { entry } = Astro.props as Props;
+const isToddlerArduinoLogicToy = entry.collection === 'projects' && entry.id.replace(/\.mdx?$/, '') === 'toddler-arduino-logic-toy';
 const isThxDeepNote = entry.collection === 'projects' && entry.id.replace(/\.mdx?$/, '') === 'thx-deep-note';
 
-// Normalize discipline to an array if present to support both projects and studies collections
-const disciplines = Array.isArray((entry as any).data.discipline)
-	? (entry as any).data.discipline
-	: (entry as any).data.discipline
-	? [(entry as any).data.discipline]
+// Normalize tags for entries that may come from either collection
+const tags = Array.isArray(entry.data.tags)
+	? entry.data.tags
+	: entry.data.tags
+	? [entry.data.tags]
 	: [];
 
 const { Content } = await render(entry);
@@ -48,7 +49,7 @@ const { Content } = await render(entry);
 						<div class="details">
 							<div class="tags">
 								<Pill>{entry.data.category}</Pill>
-								{disciplines.map((tag) => <Pill>{tag}</Pill>)}
+								{tags.map((tag) => <Pill>{tag}</Pill>)}
 							</div>
 							<p class="description">{entry.data.description}</p>
 						</div>
@@ -58,6 +59,7 @@ const { Content } = await render(entry);
 			<main class="wrapper">
 				<div class="stack gap-10 content">
 					{entry.data.coverImage && <img src={entry.data.coverImage} alt={entry.data.title} />}
+					{isToddlerArduinoLogicToy && <ToddlerArduinoLogicToyEmbed />}
 					{isThxDeepNote && <THXDeepNoteEmbed />}
 					<div class="content">
 						<Content />

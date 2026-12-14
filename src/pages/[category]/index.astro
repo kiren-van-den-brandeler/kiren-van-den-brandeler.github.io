@@ -5,7 +5,7 @@ import Grid from '../../components/Grid.astro';
 import PortfolioPreview from '../../components/PortfolioPreview.astro';
 import ContactCTA from '../../components/ContactCTA.astro';
 
-const categoryLabels = {
+const categoryLabels: Record<'work' | 'personal' | 'studies', string> = {
 	work: 'Professional Work',
 	personal: 'Personal Projects',
 	studies: 'Studies & Research',
@@ -18,7 +18,7 @@ export async function getStaticPaths() {
 	];
 }
 
-const category = Astro.params.category;
+const category = Astro.params.category as 'work' | 'personal' | 'studies';
 const projEntries = await getCollection('projects');
 const studyEntries = await getCollection('studies');
 
@@ -32,7 +32,7 @@ const projects = [...projEntries, ...studyEntries]
 		<main class="wrapper stack gap-8">
 			<header class="section-header stack gap-2 lg:gap-4">
 				<h1>{categoryLabels[category] ?? 'Projects'}</h1>
-				<p>Browse {categoryLabels[category]?.toLowerCase()} created across PLC/Robotics, industrial design and others.</p>
+				<p>Browse {categoryLabels[category]?.toLowerCase()} across software, research, robotics, and creative technology.</p>
 			</header>
 
 			{projects.length > 0 ? (

@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tactile Logic - Toddler Arduino Toy</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Fredoka', sans-serif;
+            background-color: #f4efe6;
+            /* Subtle wooden/pegboard texture */
+            background-image: radial-gradient(#d6cbb8 2px, transparent 2px);
+            background-size: 28px 28px;
+            user-select: none;
+            overflow-x: hidden;
+        }
+
+        /* Tactile 3D Toy Block Styling */
+        .toy-block {
+            border-radius: 28px;
+            box-shadow: 0 10px 0 rgba(0, 0, 0, 0.15), 0 15px 25px rgba(0, 0, 0, 0.1);
+            transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s ease;
+        }
+
+        .toy-block:active {
+            transform: translateY(4px);
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.15), 0 8px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Giant Tactile Arcade Button */
+        .arcade-btn {
+            box-shadow: 0 12px 0 #b91c1c, 0 16px 20px rgba(0,0,0,0.25);
+            transition: all 0.1s ease;
+        }
+        .arcade-btn:active, .arcade-btn.pressed {
+            transform: translateY(8px);
+            box-shadow: 0 4px 0 #b91c1c, 0 6px 10px rgba(0,0,0,0.25);
+        }
+
+        /* Toggle Switch Animation */
+        .switch-lever {
+            transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+            transform-origin: bottom center;
+        }
+        .switch-on .switch-lever {
+            transform: rotate(28deg);
+        }
+        .switch-off .switch-lever {
+            transform: rotate(-28deg);
+        }
+
+        /* Glowing LED Effect */
+        .led-glow {
+            box-shadow: 0 0 35px #fde047, 0 0 70px #facc15, inset 0 0 15px #ffffff;
+        }
+
+        /* Spinning Fan Animation */
+        @keyframes spinFast {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .fan-spinning {
+            animation: spinFast 0.35s linear infinite;
+        }
+
+        /* Animated Flowing Power Line */
+        @keyframes dashFlow {
+            to {
+                stroke-dashoffset: -24;
+            }
+        }
+        .wire-active {
+            stroke-dasharray: 12, 12;
+            animation: dashFlow 0.6s linear infinite;
+        }
+
+        /* Gentle Bounce for Toy Feedback */
+        @keyframes happyBounce {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.06); }
+        }
+        .toy-celebrate {
+            animation: happyBounce 0.5s ease infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between p-3 sm:p-6 text-slate-800">
+
+    <!-- Top Header & Challenge Selector -->
+    <header class="max-w-5xl w-full mx-auto bg-white/90 backdrop-blur-md rounded-3xl p-4 shadow-md border-4 border-amber-200 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+            <div class="w-12 h-12 bg-teal-500 rounded-2xl flex items-center justify-center text-white text-2xl shadow-inner border-b-4 border-teal-700">
+                🤖
+            </div>
+            <div>
+                <h1 class="text-2xl sm:text-3xl font-bold text-slate-800 tracking-tight">Bleep-Bloop Board</h1>
+                <p class="text-xs sm:text-sm font-semibold text-amber-600">Toddler Arduino Logic Explorer</p>
+            </div>
+        </div>
+
+        <!-- Sound Toggle & Challenge Prompt -->
+        <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+            <button id="soundToggleBtn" class="px-4 py-2.5 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold text-sm flex items-center gap-2 border-b-4 border-amber-300 transition active:translate-y-1">
+                <span id="soundIcon">🔊</span> <span id="soundText">Sound ON</span>
+            </button>
+            <button id="newGoalBtn" class="px-4 py-2.5 rounded-2xl bg-indigo-500 hover:bg-indigo-600 text-white font-bold text-sm flex items-center gap-2 border-b-4 border-indigo-700 transition active:translate-y-1">
+                <span>🎯</span> Play Game!
+            </button>
+        </div>
+    </header>
+
+    <!-- Friendly Toddler Goal Banner -->
+    <div id="goalBanner" class="max-w-3xl w-full mx-auto mt-3 bg-indigo-600 text-white rounded-3xl p-3 sm:p-4 shadow-lg border-4 border-indigo-400 flex items-center justify-between transition-all">
+        <div class="flex items-center gap-3">
+            <span id="goalEmoji" class="text-3xl sm:text-4xl bg-white/20 p-2 rounded-2xl">💡</span>
+            <div>
+                <span class="text-xs uppercase tracking-wider font-bold text-indigo-200 block">Toddler Mission</span>
+                <p id="goalText" class="text-base sm:text-xl font-bold">Make the Sunny Bulb light up!</p>
+            </div>
+        </div>
+        <div id="goalStatusBadge" class="hidden sm:flex items-center gap-1 bg-indigo-800 px-3 py-1.5 rounded-2xl text-sm font-bold text-indigo-200">
+            <span>Try the buttons!</span>
+        </div>
+    </div>
+
+    <!-- Main Pegboard Workspace -->
+    <main class="max-w-5xl w-full mx-auto my-4 flex-1 flex flex-col justify-center relative">
+        
+        <!-- SVG Wire Layer (Behind Blocks) -->
+        <svg id="wireSvg" class="absolute inset-0 w-full h-full pointer-events-none z-0" preserveAspectRatio="none">
+            <!-- Wires are drawn dynamically via JS -->
+        </svg>
+
+        <!-- 3-Column Tactile Block Layout -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8 items-center relative z-10 px-2">
+            
+            <!-- COLUMN 1: INPUT BLOCKS (Buttons & Switches) -->
+            <div class="flex flex-col gap-5">
+                <div class="text-center">
+                    <span class="bg-rose-100 text-rose-700 px-4 py-1 rounded-full text-sm font-bold border-2 border-rose-300">1. TOUCH INPUTS</span>
+                </div>
+
+                <!-- Input A: Giant Red Push Button -->
+                <div id="blockInputA" class="toy-block bg-rose-50 border-4 border-rose-300 p-5 flex flex-col items-center justify-between relative">
+                    <div class="w-full flex justify-between items-center mb-2">
+                        <span class="text-xs font-bold text-rose-400 uppercase">Pin D2 • Button</span>
+                        <span id="badgeA" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-600">OFF (0)</span>
+                    </div>
+                    
+                    <!-- Giant Push Button -->
+                    <button id="btnInputA" aria-label="Red Push Button" class="arcade-btn w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-gradient-to-b from-red-400 to-red-600 border-4 border-red-200 flex flex-col items-center justify-center text-white cursor-pointer my-2 focus:outline-none">
+                        <span class="text-3xl sm:text-4xl">👇</span>
+                        <span class="font-bold text-sm mt-1">HOLD ME</span>
+                    </button>
+                    
+                    <p class="text-sm font-bold text-rose-800 mt-1">Red Button</p>
+                    <!-- Connector Peg Right -->
+                    <div id="pegOutA" class="hidden md:block w-5 h-5 rounded-full bg-slate-300 border-4 border-white shadow absolute -right-3 top-1/2 -translate-y-1/2 transition-colors"></div>
+                </div>
+
+                <!-- Input B: Chunky Blue Toggle Switch -->
+                <div id="blockInputB" class="toy-block bg-sky-50 border-4 border-sky-300 p-5 flex flex-col items-center justify-between relative">
+                    <div class="w-full flex justify-between items-center mb-2">
+                        <span class="text-xs font-bold text-sky-400 uppercase">Pin D3 • Switch</span>
+                        <span id="badgeB" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-600">OFF (0)</span>
+                    </div>
+
+                    <!-- Chunky Toggle Switch -->
+                    <button id="btnInputB" aria-label="Blue Toggle Switch" class="switch-off w-28 h-28 sm:w-32 sm:h-32 rounded-3xl bg-sky-200/70 border-4 border-sky-300 flex flex-col items-center justify-end p-3 cursor-pointer my-2 relative overflow-hidden focus:outline-none">
+                        <div class="w-16 h-6 bg-sky-400 rounded-full mb-1"></div>
+                        <!-- Moving Lever -->
+                        <div class="switch-lever w-6 h-16 bg-gradient-to-t from-blue-600 to-blue-400 rounded-full border-2 border-blue-200 shadow-md flex items-start justify-center pt-1">
+                            <div class="w-3 h-3 rounded-full bg-white/80"></div>
+                        </div>
+                    </button>
+
+                    <p class="text-sm font-bold text-sky-800 mt-1">Blue Switch (Tap!)</p>
+                    <!-- Connector Peg Right -->
+                    <div id="pegOutB" class="hidden md:block w-5 h-5 rounded-full bg-slate-300 border-4 border-white shadow absolute -right-3 top-1/2 -translate-y-1/2 transition-colors"></div>
+                </div>
+            </div>
+
+            <!-- COLUMN 2: ARDUINO LOGIC BRAIN BLOCK (Swappable Logic Gate) -->
+            <div class="flex flex-col items-center justify-center">
+                <div class="text-center mb-5">
+                    <span class="bg-amber-100 text-amber-800 px-4 py-1 rounded-full text-sm font-bold border-2 border-amber-300">2. LOGIC BLOCK</span>
+                </div>
+
+                <div id="blockLogic" class="toy-block w-full bg-amber-50 border-4 border-amber-400 p-5 flex flex-col items-center relative">
+                    <!-- Arduino Microcontroller Badge -->
+                    <div class="w-full flex justify-between items-center mb-3">
+                        <span class="bg-teal-600 text-white text-xs font-bold px-2.5 py-1 rounded-lg shadow-sm">ARDUINO UNO</span>
+                        <span id="logicPowerLed" class="w-3.5 h-3.5 rounded-full bg-slate-300 border-2 border-white shadow"></span>
+                    </div>
+
+                    <!-- Logic Gate Selector Buttons (Big Toddler Tiles) -->
+                    <p class="text-xs font-bold text-amber-700 uppercase mb-2">Tap to Swap Logic Brick:</p>
+                    <div class="grid grid-cols-2 gap-2.5 w-full mb-4">
+                        <button data-gate="AND" class="gate-btn active-gate p-3 rounded-2xl bg-amber-400 text-amber-950 font-bold text-sm border-b-4 border-amber-600 flex flex-col items-center transition">
+                            <span class="text-xl">🤝</span>
+                            <span>AND (Both)</span>
+                        </button>
+                        <button data-gate="OR" class="gate-btn p-3 rounded-2xl bg-white text-slate-700 font-bold text-sm border-b-4 border-slate-300 flex flex-col items-center transition">
+                            <span class="text-xl">✌️</span>
+                            <span>OR (Either)</span>
+                        </button>
+                        <button data-gate="NOT" class="gate-btn p-3 rounded-2xl bg-white text-slate-700 font-bold text-sm border-b-4 border-slate-300 flex flex-col items-center transition">
+                            <span class="text-xl">🙃</span>
+                            <span>NOT (Flip Red)</span>
+                        </button>
+                        <button data-gate="XOR" class="gate-btn p-3 rounded-2xl bg-white text-slate-700 font-bold text-sm border-b-4 border-slate-300 flex flex-col items-center transition">
+                            <span class="text-xl">⚖️</span>
+                            <span>XOR (Only 1)</span>
+                        </button>
+                    </div>
+
+                    <!-- Kid-Friendly Explanation Box -->
+                    <div class="w-full bg-white/90 rounded-2xl p-3 border-2 border-amber-200 text-center">
+                        <h3 id="gateTitle" class="font-bold text-amber-900 text-base">🤝 TOGETHER (AND)</h3>
+                        <p id="gateDesc" class="text-xs sm:text-sm text-slate-600 mt-1">Needs <b>BOTH</b> the Red Button AND Blue Switch ON!</p>
+                    </div>
+
+                    <!-- Connector Pegs -->
+                    <div id="pegInA" class="hidden md:block w-5 h-5 rounded-full bg-slate-300 border-4 border-white shadow absolute -left-3 top-1/3 transition-colors"></div>
+                    <div id="pegInB" class="hidden md:block w-5 h-5 rounded-full bg-slate-300 border-4 border-white shadow absolute -left-3 top-2/3 transition-colors"></div>
+                    <div id="pegOutLogic" class="hidden md:block w-5 h-5 rounded-full bg-slate-300 border-4 border-white shadow absolute -right-3 top-1/2 -translate-y-1/2 transition-colors"></div>
+                </div>
+            </div>
+
+            <!-- COLUMN 3: OUTPUT TOY BLOCK (Light, Fan, Music) -->
+            <div class="flex flex-col items-center justify-center">
+                <div class="text-center mb-5">
+                    <span class="bg-emerald-100 text-emerald-800 px-4 py-1 rounded-full text-sm font-bold border-2 border-emerald-300">3. TOY OUTPUT</span>
+                </div>
+
+                <div id="blockOutput" class="toy-block w-full bg-emerald-50 border-4 border-emerald-300 p-5 flex flex-col items-center relative">
+                    <div class="w-full flex justify-between items-center mb-2">
+                        <span class="text-xs font-bold text-emerald-600 uppercase">Pin D13 • Toy</span>
+                        <span id="badgeOut" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-600">SLEEPING</span>
+                    </div>
+
+                    <!-- Output Visual Stage -->
+                    <div class="w-36 h-36 sm:w-40 sm:h-40 rounded-full bg-white border-4 border-emerald-200 flex items-center justify-center my-2 relative shadow-inner">
+                        
+                        <!-- 1. Sunny Bulb Visual -->
+                        <div id="visualBulb" class="flex flex-col items-center justify-center transition-all duration-300">
+                            <div id="bulbGlass" class="w-20 h-20 rounded-full bg-slate-200 border-4 border-slate-300 flex items-center justify-center text-4xl transition-all duration-300">
+                                💡
+                            </div>
+                            <div class="w-10 h-4 bg-slate-400 rounded-b-lg -mt-1"></div>
+                        </div>
+
+                        <!-- 2. Pinwheel Fan Visual (Hidden by default) -->
+                        <div id="visualFan" class="hidden flex items-center justify-center">
+                            <svg id="fanBlades" class="w-28 h-28 text-teal-500" viewBox="0 0 100 100">
+                                <circle cx="50" cy="50" r="10" fill="#0f766e"/>
+                                <path d="M50 40 C30 10, 70 10, 50 40" fill="#14b8a6"/>
+                                <path d="M60 50 C90 30, 90 70, 60 50" fill="#f59e0b"/>
+                                <path d="M50 60 C70 90, 30 90, 50 60" fill="#ec4899"/>
+                                <path d="M40 50 C10 70, 10 30, 40 50" fill="#3b82f6"/>
+                            </svg>
+                        </div>
+
+                        <!-- 3. Music Box Visual (Hidden by default) -->
+                        <div id="visualMusic" class="hidden flex flex-col items-center justify-center">
+                            <span id="musicEmoji" class="text-6xl transition-transform">🎶</span>
+                        </div>
+                    </div>
+
+                    <!-- Output Toy Switcher -->
+                    <div class="flex gap-2 mt-3 w-full">
+                        <button data-toy="BULB" class="toy-type-btn flex-1 py-2 px-2 rounded-xl bg-emerald-500 text-white font-bold text-xs border-b-4 border-emerald-700">
+                            💡 Bulb
+                        </button>
+                        <button data-toy="FAN" class="toy-type-btn flex-1 py-2 px-2 rounded-xl bg-white text-slate-700 font-bold text-xs border-b-4 border-slate-300">
+                            🌀 Fan
+                        </button>
+                        <button data-toy="MUSIC" class="toy-type-btn flex-1 py-2 px-2 rounded-xl bg-white text-slate-700 font-bold text-xs border-b-4 border-slate-300">
+                            🎵 Music
+                        </button>
+                    </div>
+
+                    <!-- Connector Peg Left -->
+                    <div id="pegInOut" class="hidden md:block w-5 h-5 rounded-full bg-slate-300 border-4 border-white shadow absolute -left-3 top-1/2 -translate-y-1/2 transition-colors"></div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Bottom Arduino Code & Parent Peek Bar -->
+    <footer class="max-w-5xl w-full mx-auto bg-slate-800 text-slate-200 rounded-3xl p-4 shadow-lg border-4 border-slate-700 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+            <span class="text-2xl">👩‍💻</span>
+            <div>
+                <span class="text-xs font-bold uppercase tracking-wider text-teal-400 block">Live Arduino Sketch Equivalent</span>
+                <code id="arduinoCodeSnippet" class="text-xs sm:text-sm font-mono text-amber-300">
+                    digitalWrite(13, digitalRead(2) && digitalRead(3));
+                </code>
+            </div>
+        </div>
+        <div class="text-xs text-slate-400 text-center sm:text-right">
+            Tip: Hold the <b>Red Button</b> & tap the <b>Blue Switch</b>!
+        </div>
+    </footer>
+
+    <script>
+        /**
+         * Toddler Arduino Logic Toy Simulation
+         * Teaches basic boolean logic (AND, OR, NOT, XOR) through tactile cause-and-effect.
+         */
+
+        // --- Application State ---
+        const state = {
+            inputA: false,      // Red Momentary Button (Pin D2)
+            inputB: false,      // Blue Latching Switch (Pin D3)
+            gate: 'AND',        // Current Logic Block: 'AND', 'OR', 'NOT', 'XOR'
+            toy: 'BULB',        // Current Output Toy: 'BULB', 'FAN', 'MUSIC'
+            output: false,      // Computed Logic Output (Pin D13)
+            soundEnabled: true, // Tone.js audio toggle
+            currentMission: 0   // Active toddler challenge index
+        };
+
+        // --- Logic Gate Definitions ---
+        const GATES = {
+            AND: {
+                title: '🤝 TOGETHER (AND)',
+                desc: 'Needs <b>BOTH</b> the Red Button AND Blue Switch ON!',
+                code: 'digitalWrite(13, redBtn && blueSwitch);',
+                eval: (a, b) => a && b
+            },
+            OR: {
+                title: '✌️ EITHER ONE (OR)',
+                desc: 'Works if <b>RED</b> is pressed <b>OR</b> <b>BLUE</b> is ON!',
+                code: 'digitalWrite(13, redBtn || blueSwitch);',
+                eval: (a, b) => a || b
+            },
+            NOT: {
+                title: '🙃 OPPOSITE (NOT)',
+                desc: 'Flips the Red Button! Turns ON when Red is <b>NOT</b> pressed.',
+                code: 'digitalWrite(13, !redBtn);',
+                eval: (a, b) => !a
+            },
+            XOR: {
+                title: '⚖️ ONLY ONE (XOR)',
+                desc: 'Works when <b>JUST ONE</b> input is ON, not both!',
+                code: 'digitalWrite(13, redBtn ^ blueSwitch);',
+                eval: (a, b) => (a && !b) || (!a && b)
+            }
+        };
+
+        // --- Toddler Mini-Missions ---
+        const MISSIONS = [
+            {
+                emoji: '💡',
+                text: 'Use BOTH hands! Hold Red AND flip Blue to light the bulb!',
+                check: (s) => s.gate === 'AND' && s.output === true
+            },
+            {
+                emoji: '🌀',
+                text: 'Switch to the OR block and spin the Fan with just one touch!',
+                check: (s) => s.gate === 'OR' && s.toy === 'FAN' && s.output === true
+            },
+            {
+                emoji: '🙃',
+                text: 'Try the NOT block! Can you make the toy stop by pressing Red?',
+                check: (s) => s.gate === 'NOT' && s.inputA === true && s.output === false
+            },
+            {
+                emoji: '🎵',
+                text: 'Play the Music Box using the XOR (Only One) logic brick!',
+                check: (s) => s.gate === 'XOR' && s.toy === 'MUSIC' && s.output === true
+            }
+        ];
+
+        // --- Sound Effects Engine (Tone.js) ---
+        let synth = null;
+        let melodyLoop = null;
+
+        async function initAudio() {
+            if (!synth && typeof Tone !== 'undefined') {
+                await Tone.start();
+                synth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: 'triangle' },
+                    envelope: { attack: 0.02, decay: 0.1, sustain: 0.3, release: 0.4 }
+                }).toDestination();
+                synth.volume.value = -8;
+            }
+        }
+
+        function playTone(note, duration = '8n') {
+            if (!state.soundEnabled) return;
+            initAudio().then(() => {
+                if (synth) synth.triggerAttackRelease(note, duration);
+            }).catch(() => {});
+        }
+
+        function startMusicBoxLoop() {
+            if (melodyLoop || !state.soundEnabled) return;
+            const notes = ['C5', 'E5', 'G5', 'A5', 'G5', 'E5'];
+            let step = 0;
+            melodyLoop = setInterval(() => {
+                if (state.output && state.toy === 'MUSIC' && state.soundEnabled) {
+                    playTone(notes[step % notes.length], '16n');
+                    step++;
+                }
+            }, 320);
+        }
+
+        function stopMusicBoxLoop() {
+            if (melodyLoop) {
+                clearInterval(melodyLoop);
+                melodyLoop = null;
+            }
+        }
+
+        // --- Core Simulation Update Loop ---
+        function evaluateCircuit() {
+            const prevOutput = state.output;
+            const gateLogic = GATES[state.gate];
+            state.output = gateLogic.eval(state.inputA, state.inputB);
+
+            // Play celebratory chime when output transitions from OFF to ON
+            if (!prevOutput && state.output) {
+                playTone('C5', '8n');
+                setTimeout(() => playTone('G5', '8n'), 100);
+            }
+
+            updateUI();
+            drawWires();
+            checkMissionProgress();
+        }
+
+        // --- Update DOM Visuals ---
+        function updateUI() {
+            // 1. Input A Visuals
+            const btnA = document.getElementById('btnInputA');
+            const badgeA = document.getElementById('badgeA');
+            if (state.inputA) {
+                btnA.classList.add('pressed');
+                badgeA.textContent = 'ON (1)';
+                badgeA.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-500 text-white';
+            } else {
+                btnA.classList.remove('pressed');
+                badgeA.textContent = 'OFF (0)';
+                badgeA.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-600';
+            }
+
+            // 2. Input B Visuals
+            const btnB = document.getElementById('btnInputB');
+            const badgeB = document.getElementById('badgeB');
+            if (state.inputB) {
+                btnB.classList.remove('switch-off');
+                btnB.classList.add('switch-on', 'bg-sky-300');
+                badgeB.textContent = 'ON (1)';
+                badgeB.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-500 text-white';
+            } else {
+                btnB.classList.remove('switch-on', 'bg-sky-300');
+                btnB.classList.add('switch-off');
+                badgeB.textContent = 'OFF (0)';
+                badgeB.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-600';
+            }
+
+            // 3. Logic Gate Block Visuals
+            const gateData = GATES[state.gate];
+            document.getElementById('gateTitle').innerHTML = gateData.title;
+            document.getElementById('gateDesc').innerHTML = gateData.desc;
+            document.getElementById('arduinoCodeSnippet').textContent = gateData.code;
+
+            const logicLed = document.getElementById('logicPowerLed');
+            logicLed.className = state.output 
+                ? 'w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-white shadow-[0_0_10px_#34d399]' 
+                : 'w-3.5 h-3.5 rounded-full bg-slate-300 border-2 border-white shadow';
+
+            // Highlight active gate button
+            document.querySelectorAll('.gate-btn').forEach(btn => {
+                if (btn.dataset.gate === state.gate) {
+                    btn.className = 'gate-btn p-3 rounded-2xl bg-amber-400 text-amber-950 font-bold text-sm border-b-4 border-amber-600 flex flex-col items-center transition scale-105';
+                } else {
+                    btn.className = 'gate-btn p-3 rounded-2xl bg-white hover:bg-amber-100 text-slate-700 font-bold text-sm border-b-4 border-slate-300 flex flex-col items-center transition';
+                }
+            });
+
+            // 4. Output Toy Visuals
+            const badgeOut = document.getElementById('badgeOut');
+            const bulbGlass = document.getElementById('bulbGlass');
+            const fanBlades = document.getElementById('fanBlades');
+            const musicEmoji = document.getElementById('musicEmoji');
+            const blockOutput = document.getElementById('blockOutput');
+
+            // Toggle visibility of selected toy
+            document.getElementById('visualBulb').classList.toggle('hidden', state.toy !== 'BULB');
+            document.getElementById('visualFan').classList.toggle('hidden', state.toy !== 'FAN');
+            document.getElementById('visualMusic').classList.toggle('hidden', state.toy !== 'MUSIC');
+
+            document.querySelectorAll('.toy-type-btn').forEach(btn => {
+                if (btn.dataset.toy === state.toy) {
+                    btn.className = 'toy-type-btn flex-1 py-2 px-2 rounded-xl bg-emerald-500 text-white font-bold text-xs border-b-4 border-emerald-700';
+                } else {
+                    btn.className = 'toy-type-btn flex-1 py-2 px-2 rounded-xl bg-white hover:bg-emerald-100 text-slate-700 font-bold text-xs border-b-4 border-slate-300';
+                }
+            });
+
+            if (state.output) {
+                badgeOut.textContent = 'ACTIVE! (1)';
+                badgeOut.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500 text-white';
+                blockOutput.classList.add('border-emerald-500');
+
+                // Bulb ON
+                bulbGlass.className = 'w-20 h-20 rounded-full bg-yellow-300 border-4 border-yellow-100 flex items-center justify-center text-4xl led-glow scale-110 transition-all duration-300';
+                
+                // Fan ON
+                fanBlades.classList.add('fan-spinning');
+
+                // Music ON
+                musicEmoji.classList.add('toy-celebrate');
+                if (state.toy === 'MUSIC') startMusicBoxLoop();
+                else stopMusicBoxLoop();
+
+            } else {
+                badgeOut.textContent = 'SLEEPING (0)';
+                badgeOut.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-600';
+                blockOutput.classList.remove('border-emerald-500');
+
+                // Bulb OFF
+                bulbGlass.className = 'w-20 h-20 rounded-full bg-slate-200 border-4 border-slate-300 flex items-center justify-center text-4xl transition-all duration-300';
+                
+                // Fan OFF
+                fanBlades.classList.remove('fan-spinning');
+
+                // Music OFF
+                musicEmoji.classList.remove('toy-celebrate');
+                stopMusicBoxLoop();
+            }
+
+            // Update Connector Peg Colors
+            updatePeg('pegOutA', state.inputA, '#f43f5e');
+            updatePeg('pegInA', state.inputA, '#f43f5e');
+            updatePeg('pegOutB', state.inputB, '#0ea5e9');
+            updatePeg('pegInB', state.inputB, '#0ea5e9');
+            updatePeg('pegOutLogic', state.output, '#10b981');
+            updatePeg('pegInOut', state.output, '#10b981');
+        }
+
+        function updatePeg(id, isActive, activeColor) {
+            const el = document.getElementById(id);
+            if (el) {
+                el.style.backgroundColor = isActive ? activeColor : '#cbd5e1';
+            }
+        }
+
+        // --- Dynamic SVG Wire Drawing ---
+        function drawWires() {
+            const svg = document.getElementById('wireSvg');
+            if (!svg) return;
+            svg.innerHTML = '';
+
+            // Only draw horizontal jumper wires on desktop/tablet grid layouts
+            if (window.innerWidth < 768) return;
+
+            const svgRect = svg.getBoundingClientRect();
+
+            function connectPegs(id1, id2, isActive, activeColor) {
+                const p1 = document.getElementById(id1).getBoundingClientRect();
+                const p2 = document.getElementById(id2).getBoundingClientRect();
+
+                const x1 = p1.left + p1.width / 2 - svgRect.left;
+                const y1 = p1.top + p1.height / 2 - svgRect.top;
+                const x2 = p2.left + p2.width / 2 - svgRect.left;
+                const y2 = p2.top + p2.height / 2 - svgRect.top;
+
+                const cx1 = x1 + (x2 - x1) * 0.5;
+                const cx2 = x1 + (x2 - x1) * 0.5;
+
+                // Base thick rubber wire
+                const basePath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                const d = `M ${x1} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${x2} ${y2}`;
+                basePath.setAttribute('d', d);
+                basePath.setAttribute('fill', 'none');
+                basePath.setAttribute('stroke', isActive ? activeColor : '#cbd5e1');
+                basePath.setAttribute('stroke-width', '10');
+                basePath.setAttribute('stroke-linecap', 'round');
+                svg.appendChild(basePath);
+
+                // Animated electricity pulse overlay when active
+                if (isActive) {
+                    const pulsePath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                    pulsePath.setAttribute('d', d);
+                    pulsePath.setAttribute('fill', 'none');
+                    pulsePath.setAttribute('stroke', '#ffffff');
+                    pulsePath.setAttribute('stroke-width', '4');
+                    pulsePath.setAttribute('stroke-linecap', 'round');
+                    pulsePath.classList.add('wire-active');
+                    svg.appendChild(pulsePath);
+                }
+            }
+
+            // Wire 1: Input A -> Logic Gate
+            connectPegs('pegOutA', 'pegInA', state.inputA, '#f43f5e');
+            // Wire 2: Input B -> Logic Gate (Dimmed if NOT gate is selected)
+            const wireBActive = state.gate === 'NOT' ? false : state.inputB;
+            connectPegs('pegOutB', 'pegInB', wireBActive, '#0ea5e9');
+            // Wire 3: Logic Gate -> Output Toy
+            connectPegs('pegOutLogic', 'pegInOut', state.output, '#10b981');
+        }
+
+        // --- Toddler Mission System ---
+        function loadMission(index) {
+            state.currentMission = index % MISSIONS.length;
+            const m = MISSIONS[state.currentMission];
+            document.getElementById('goalEmoji').textContent = m.emoji;
+            document.getElementById('goalText').textContent = m.text;
+            
+            const banner = document.getElementById('goalBanner');
+            banner.classList.remove('bg-emerald-600', 'border-emerald-400');
+            banner.classList.add('bg-indigo-600', 'border-indigo-400');
+            document.getElementById('goalStatusBadge').innerHTML = '<span>Try it out!</span>';
+        }
+
+        function checkMissionProgress() {
+            const m = MISSIONS[state.currentMission];
+            if (m && m.check(state)) {
+                const banner = document.getElementById('goalBanner');
+                if (!banner.classList.contains('bg-emerald-600')) {
+                    banner.classList.remove('bg-indigo-600', 'border-indigo-400');
+                    banner.classList.add('bg-emerald-600', 'border-emerald-400');
+                    document.getElementById('goalStatusBadge').innerHTML = '<span>🎉 YAY! YOU DID IT!</span>';
+                    playTone('E5', '16n');
+                    setTimeout(() => playTone('G5', '16n'), 90);
+                    setTimeout(() => playTone('C6', '4n'), 180);
+                }
+            }
+        }
+
+        // --- Event Listeners (Touch & Mouse Friendly) ---
+        function setupInteractions() {
+            // 1. Red Momentary Button (Hold down to keep ON, release to turn OFF)
+            const btnA = document.getElementById('btnInputA');
+            
+            const pressA = (e) => {
+                e.preventDefault();
+                if (!state.inputA) {
+                    state.inputA = true;
+                    playTone('C4', '16n');
+                    evaluateCircuit();
+                }
+            };
+            const releaseA = (e) => {
+                e.preventDefault();
+                if (state.inputA) {
+                    state.inputA = false;
+                    evaluateCircuit();
+                }
+            };
+
+            btnA.addEventListener('mousedown', pressA);
+            btnA.addEventListener('touchstart', pressA, { passive: false });
+            window.addEventListener('mouseup', releaseA);
+            window.addEventListener('touchend', releaseA);
+
+            // 2. Blue Latching Switch (Tap to toggle ON/OFF)
+            const btnB = document.getElementById('btnInputB');
+            btnB.addEventListener('click', () => {
+                state.inputB = !state.inputB;
+                playTone(state.inputB ? 'E4' : 'A3', '16n');
+                evaluateCircuit();
+            });
+
+            // 3. Logic Gate Selector Buttons
+            document.querySelectorAll('.gate-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.gate = btn.dataset.gate;
+                    playTone('G4', '16n');
+                    evaluateCircuit();
+                });
+            });
+
+            // 4. Toy Output Selector Buttons
+            document.querySelectorAll('.toy-type-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.toy = btn.dataset.toy;
+                    playTone('A4', '16n');
+                    evaluateCircuit();
+                });
+            });
+
+            // 5. Sound Toggle Button
+            document.getElementById('soundToggleBtn').addEventListener('click', () => {
+                state.soundEnabled = !state.soundEnabled;
+                document.getElementById('soundIcon').textContent = state.soundEnabled ? '🔊' : '🔇';
+                document.getElementById('soundText').textContent = state.soundEnabled ? 'Sound ON' : 'Muted';
+                if (!state.soundEnabled) stopMusicBoxLoop();
+                else if (state.output && state.toy === 'MUSIC') startMusicBoxLoop();
+            });
+
+            // 6. Next Mission Button
+            document.getElementById('newGoalBtn').addEventListener('click', () => {
+                playTone('D5', '16n');
+                loadMission(state.currentMission + 1);
+            });
+
+            // Redraw wires smoothly on window resize
+            window.addEventListener('resize', drawWires);
+        }
+
+        // --- Initialize Toy on Load ---
+        window.addEventListener('load', () => {
+            setupInteractions();
+            loadMission(0);
+            evaluateCircuit();
+            // Slight delay to ensure layout fonts/boxes settle before drawing SVG wires
+            setTimeout(drawWires, 100);
+        });
+    </script>
+</body>
+</html>

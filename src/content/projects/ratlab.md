@@ -2,10 +2,13 @@
 title: "Behavioral Neuroscience Operant Conditioning Chambers"
 description: "Automated testing chambers for behavioral neuroscience research, built with Arduino, CAD, and CNC manufacturing."
 category: "work"
-discipline:
-- "plc-robotics"
-- "engineering"
-- "industrial-design"
+tags:
+  - "robotics"
+  - "mechatronics"
+  - "arduino"
+  - "cad"
+  - "cnc"
+  - "research"
 featured: true
 featuredOrder: 3
 coverImage: "/assets/ratlab/exploded1.gif"
